@@ -3,20 +3,21 @@
     "step": {
       "user": {
         "title": "Sign in to Ectocontrol",
+        "description": "Account of the my.ectocontrol.ru cabinet.",
         "data": {
           "username": "Email",
           "password": "Password"
         }
       },
-      "object_id": {
-        "title": "Ectocontrol object",
+      "system": {
+        "title": "Ectocontrol system",
         "data": {
-          "object_id": "Ectocontrol object ID"
+          "system_id": "System"
         }
       },
       "reauth_confirm": {
         "title": "Sign in to Ectocontrol again",
-        "description": "The server rejected the saved credentials. Please enter them again.",
+        "description": "The cabinet rejected the stored credentials. Enter them again.",
         "data": {
           "username": "Email",
           "password": "Password"
@@ -25,13 +26,103 @@
     },
     "error": {
       "invalid_auth": "Invalid email or password",
-      "cannot_connect": "Failed to reach Ectocontrol or fetch the object data"
+      "cannot_connect": "Failed to connect to Ectocontrol",
+      "too_many_attempts": "Too many sign-in attempts, try again later"
     },
     "abort": {
-      "already_configured": "This object is already configured",
-      "already_in_progress": "Configuration for this object is already in progress",
-      "reauth_failed": "Authentication session lost, please start over",
+      "already_configured": "This system is already configured",
+      "no_systems": "The account has no Ectocontrol systems",
       "reauth_successful": "Credentials updated"
+    }
+  },
+  "entity": {
+    "climate": {
+      "heating": {
+        "name": "Heating"
+      }
+    },
+    "water_heater": {
+      "dhw": {
+        "name": "Hot water (DHW)"
+      }
+    },
+    "sensor": {
+      "coolant_temperature": {
+        "name": "Coolant temperature"
+      },
+      "dhw_temperature": {
+        "name": "DHW temperature"
+      },
+      "heating_setpoint": {
+        "name": "Coolant setpoint"
+      },
+      "dhw_setpoint": {
+        "name": "DHW setpoint"
+      },
+      "error_code": {
+        "name": "Boiler error code"
+      },
+      "boiler_status": {
+        "name": "Boiler status",
+        "state": {
+          "no_connection": "No connection",
+          "boiler_error": "Boiler error",
+          "no_connection_with_boiler": "No connection with boiler",
+          "heating": "On, heating",
+          "idle": "On, idle",
+          "circulation": "On, circulation",
+          "dhw_take_off": "On, DHW take off",
+          "dhw_heating": "On, DHW heating",
+          "disabled": "Disabled",
+          "unknown": "Unknown"
+        }
+      },
+      "burner_modulation": {
+        "name": "Burner modulation"
+      },
+      "coolant_pressure": {
+        "name": "Coolant pressure"
+      },
+      "supply_voltage": {
+        "name": "Supply voltage"
+      },
+      "battery_voltage": {
+        "name": "Battery voltage"
+      }
+    },
+    "binary_sensor": {
+      "boiler_error": {
+        "name": "Boiler error"
+      },
+      "flame": {
+        "name": "Flame error"
+      },
+      "coolant_overheat": {
+        "name": "Coolant overheat"
+      },
+      "coolant_low_pressure": {
+        "name": "Low coolant pressure"
+      },
+      "exhaust": {
+        "name": "Exhaust error"
+      },
+      "connectivity": {
+        "name": "System connection"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Ectocontrol rejected the credentials"
+    },
+    "update_failed": {
+      "message": "Failed to fetch Ectocontrol data: {error}"
+    },
+    "command_failed": {
+      "message": "Ectocontrol did not accept the command: {error}"
+    },
+    "setpoint_out_of_range": {
+      "message": "Setpoint {value} °C is outside {min}–{max} °C"
     }
   }
 }

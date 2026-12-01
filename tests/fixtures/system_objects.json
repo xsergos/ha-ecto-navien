@@ -1,0 +1,139 @@
+{
+  "objects": {
+    "1000": {
+      "id": 1000,
+      "name": "EctoControl v4.0",
+      "type": 16781318,
+      "state": {"status": 3},
+      "dashboard": {
+        "voltage": {"power": 14.2, "battery": {"1": 13.6, "2": null}},
+        "blocked": false
+      },
+      "settings": {"global": {"journal": true}},
+      "serial_number": "TESTSYS00001",
+      "system_id": 1000,
+      "parent_id": null,
+      "blocked": false
+    },
+    "1001": {
+      "id": 1001,
+      "name": "Ток",
+      "type": 16838657,
+      "state": {"status": 0, "value": null},
+      "settings": {"global": {"journal": true}},
+      "serial_number": "000009",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1002": {
+      "id": 1002,
+      "name": "Адаптер Navien",
+      "type": 16924677,
+      "state": {"status": 27},
+      "settings": {
+        "global": {"journal": true, "coolant": true, "dhw": true, "bypass": false},
+        "notifications": {"enabled": true, "pressure": {"min": 1, "max": 2}},
+        "burner": {"modulation": 100},
+        "emergency": {"setpoint": 40},
+        "coolant": {"mode": 0, "setpoint": 60, "min": 40, "max": 80},
+        "dhw": {"setpoint": 45, "min": 35, "max": 45},
+        "air": {"setpoint": null, "device_id": null}
+      },
+      "dashboard": {
+        "boiler": {"brand": 1, "model": 0},
+        "heating": {"temperature": 70, "pressure": null, "is_active": false, "min": null, "max": null},
+        "dhw": {"temperature": 44, "consumption": null, "is_active": false},
+        "burner": {"is_active": false, "modulation": null},
+        "errors": {
+          "code": {"error": 0, "diagnostic": 0, "text": null, "display_code": null},
+          "coolant_low_pressure": false,
+          "flame": false,
+          "exhaust": false,
+          "coolant_overheat": false
+        },
+        "error": null
+      },
+      "serial_number": "TESTAD",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1003": {
+      "id": 1003,
+      "name": "t° воздуха",
+      "type": 16826371,
+      "state": {"status": 7, "value": 25.4},
+      "settings": {"global": {"journal": true}},
+      "serial_number": "TEST01",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1004": {
+      "id": 1004,
+      "name": "Охрана",
+      "type": 33562625,
+      "state": {"status": 33},
+      "serial_number": null,
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1006": {
+      "id": 1006,
+      "name": "t° обратки",
+      "type": 16826370,
+      "state": {"status": 7, "value": 45.2},
+      "settings": {"global": {"journal": true}},
+      "serial_number": "000006",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1007": {
+      "id": 1007,
+      "name": "t° в шкафу",
+      "type": 16826370,
+      "state": {"status": 7, "value": 25.8},
+      "settings": {"global": {"journal": true}},
+      "serial_number": "000007",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1008": {
+      "id": 1008,
+      "name": "АКБ",
+      "type": 16785409,
+      "state": {"status": 7, "value": 100},
+      "settings": {"global": {"journal": true}},
+      "serial_number": "00000D",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1009": {
+      "id": 1009,
+      "name": "220В",
+      "type": 16814081,
+      "state": {"status": 59, "value": null},
+      "settings": {"global": {"journal": true}},
+      "serial_number": "000000",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    },
+    "1010": {
+      "id": 1010,
+      "name": "Датчик газа",
+      "type": 16805889,
+      "state": {"status": 7, "value": null},
+      "settings": {"global": {"journal": true}},
+      "serial_number": "000001",
+      "system_id": 1000,
+      "parent_id": 1000,
+      "blocked": false
+    }
+  }
+}

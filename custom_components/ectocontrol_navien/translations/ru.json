@@ -3,20 +3,21 @@
     "step": {
       "user": {
         "title": "Вход в Ectocontrol",
+        "description": "Учётная запись личного кабинета my.ectocontrol.ru.",
         "data": {
           "username": "Email",
           "password": "Пароль"
         }
       },
-      "object_id": {
-        "title": "Объект Ectocontrol",
+      "system": {
+        "title": "Система Ectocontrol",
         "data": {
-          "object_id": "ID объекта Ectocontrol"
+          "system_id": "Система"
         }
       },
       "reauth_confirm": {
         "title": "Повторный вход в Ectocontrol",
-        "description": "Сервер отклонил сохранённые учётные данные. Введите их заново.",
+        "description": "Кабинет отклонил сохранённые учётные данные. Введите их заново.",
         "data": {
           "username": "Email",
           "password": "Пароль"
@@ -25,13 +26,103 @@
     },
     "error": {
       "invalid_auth": "Неверный email или пароль",
-      "cannot_connect": "Не удалось связаться с Ectocontrol или получить данные объекта"
+      "cannot_connect": "Не удалось связаться с Ectocontrol",
+      "too_many_attempts": "Слишком много попыток входа, попробуйте позже"
     },
     "abort": {
-      "already_configured": "Этот объект уже настроен",
-      "already_in_progress": "Настройка этого объекта уже идёт",
-      "reauth_failed": "Сессия аутентификации потеряна, начните заново",
+      "already_configured": "Эта система уже настроена",
+      "no_systems": "В учётной записи нет систем Ectocontrol",
       "reauth_successful": "Учётные данные обновлены"
+    }
+  },
+  "entity": {
+    "climate": {
+      "heating": {
+        "name": "Отопление"
+      }
+    },
+    "water_heater": {
+      "dhw": {
+        "name": "Горячая вода (ГВС)"
+      }
+    },
+    "sensor": {
+      "coolant_temperature": {
+        "name": "Температура теплоносителя"
+      },
+      "dhw_temperature": {
+        "name": "Температура ГВС"
+      },
+      "heating_setpoint": {
+        "name": "Уставка теплоносителя"
+      },
+      "dhw_setpoint": {
+        "name": "Уставка ГВС"
+      },
+      "error_code": {
+        "name": "Код ошибки котла"
+      },
+      "boiler_status": {
+        "name": "Статус котла",
+        "state": {
+          "no_connection": "Нет связи",
+          "boiler_error": "Ошибка котла",
+          "no_connection_with_boiler": "Нет связи с котлом",
+          "heating": "Включен, нагрев",
+          "idle": "Включен, ожидание",
+          "circulation": "Включен, циркуляция",
+          "dhw_take_off": "Включен, водоразбор ГВС",
+          "dhw_heating": "Включен, нагрев ГВС",
+          "disabled": "Отключен",
+          "unknown": "Неизвестно"
+        }
+      },
+      "burner_modulation": {
+        "name": "Модуляция горелки"
+      },
+      "coolant_pressure": {
+        "name": "Давление теплоносителя"
+      },
+      "supply_voltage": {
+        "name": "Напряжение питания"
+      },
+      "battery_voltage": {
+        "name": "Напряжение АКБ"
+      }
+    },
+    "binary_sensor": {
+      "boiler_error": {
+        "name": "Ошибка котла"
+      },
+      "flame": {
+        "name": "Ошибка пламени"
+      },
+      "coolant_overheat": {
+        "name": "Перегрев теплоносителя"
+      },
+      "coolant_low_pressure": {
+        "name": "Низкое давление теплоносителя"
+      },
+      "exhaust": {
+        "name": "Ошибка дымоудаления"
+      },
+      "connectivity": {
+        "name": "Связь с системой"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Ectocontrol отклонил учётные данные"
+    },
+    "update_failed": {
+      "message": "Не удалось получить данные Ectocontrol: {error}"
+    },
+    "command_failed": {
+      "message": "Ectocontrol не принял команду: {error}"
+    },
+    "setpoint_out_of_range": {
+      "message": "Уставка {value} °C вне диапазона {min}–{max} °C"
     }
   }
 }

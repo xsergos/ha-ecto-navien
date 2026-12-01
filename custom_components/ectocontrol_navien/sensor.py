@@ -1,112 +1,222 @@
-import logging
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
+    SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfTemperature
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfElectricPotential,
+    UnitOfPressure,
+    UnitOfTemperature,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.typing import StateType
 
-from .const import DOMAIN, SENTINEL_TEMP_VALUE
-from .ectocontrol_api import get_device_info, get_nested_value
+from .const import (
+    BOILER_STATUS_UNKNOWN,
+    BOILER_STATUSES,
+    CLASS_BATTERY,
+    CLASS_BOILER,
+    CLASS_HUMIDITY,
+    CLASS_SYSTEM,
+    CLASS_TEMPERATURE,
+    GROUP_DEVICE,
+)
+from .coordinator import EctocontrolConfigEntry, EctocontrolCoordinator
+from .entity import EctocontrolEntity
+from .models import EctoObject
 
-_LOGGER = logging.getLogger(__name__)
+PARALLEL_UPDATES = 0
 
-SENSOR_TYPES = {
-    "coolant_temperature": (
-        "Температура теплоносителя",
-        "state",
-        "coolant_temperature",
-        UnitOfTemperature.CELSIUS,
-        SensorDeviceClass.TEMPERATURE,
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
+def _error_code(obj: EctoObject) -> str | None:
+    display = obj.get("dashboard.errors.code.display_code")
+    if display not in (None, ""):
+        return str(display)
+    code = obj.get("dashboard.errors.code.error")
+    return None if code is None else str(code)
+
+
+@dataclass(frozen=True, kw_only=True)
+class EctocontrolSensorDescription(SensorEntityDescription):
+    value_fn: Callable[[EctoObject], StateType]
+    exists_fn: Callable[[EctoObject], bool] = lambda obj: True
+
+
+BOILER_SENSORS: tuple[EctocontrolSensorDescription, ...] = (
+    EctocontrolSensorDescription(
+        key="coolant_temperature",
+        translation_key="coolant_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        value_fn=lambda obj: _number(obj.get("dashboard.heating.temperature")),
     ),
-    "dwh_temperature": (
-        "Температура ГВС",
-        "state",
-        "hot_water_supply_temperature",
-        UnitOfTemperature.CELSIUS,
-        SensorDeviceClass.TEMPERATURE,
+    EctocontrolSensorDescription(
+        key="dwh_temperature",
+        translation_key="dhw_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        value_fn=lambda obj: _number(obj.get("dashboard.dhw.temperature")),
     ),
-    "set_heating_temp": (
-        "Целевая температура теплоносителя",
-        "config",
-        "set_channel_1_temperature",
-        UnitOfTemperature.CELSIUS,
-        SensorDeviceClass.TEMPERATURE,
+    EctocontrolSensorDescription(
+        key="set_heating_temp",
+        translation_key="heating_setpoint",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        value_fn=lambda obj: _number(obj.get("settings.coolant.setpoint")),
     ),
-    "set_dwh_temp": (
-        "Целевая температура ГВС",
-        "config",
-        "set_heat_water_temperature",
-        UnitOfTemperature.CELSIUS,
-        SensorDeviceClass.TEMPERATURE,
+    EctocontrolSensorDescription(
+        key="set_dwh_temp",
+        translation_key="dhw_setpoint",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        value_fn=lambda obj: _number(obj.get("settings.dhw.setpoint")),
     ),
-    "error_code": ("Код ошибки", "state", "error_code", None, None),
-    "system_state_name": ("Статус котла", "state", "lk.state_name", None, None),
+    EctocontrolSensorDescription(
+        key="error_code",
+        translation_key="error_code",
+        value_fn=_error_code,
+    ),
+    EctocontrolSensorDescription(
+        key="system_state_name",
+        translation_key="boiler_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=sorted({*BOILER_STATUSES.values(), BOILER_STATUS_UNKNOWN}),
+        value_fn=lambda obj: BOILER_STATUSES.get(obj.status, BOILER_STATUS_UNKNOWN),
+    ),
+    EctocontrolSensorDescription(
+        key="burner_modulation",
+        translation_key="burner_modulation",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        value_fn=lambda obj: _number(obj.get("dashboard.burner.modulation")),
+        exists_fn=lambda obj: (
+            _number(obj.get("dashboard.burner.modulation")) is not None
+        ),
+    ),
+    EctocontrolSensorDescription(
+        key="coolant_pressure",
+        translation_key="coolant_pressure",
+        device_class=SensorDeviceClass.PRESSURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        value_fn=lambda obj: _number(obj.get("dashboard.heating.pressure")),
+        exists_fn=lambda obj: (
+            _number(obj.get("dashboard.heating.pressure")) is not None
+        ),
+    ),
+)
+
+SYSTEM_SENSORS: tuple[EctocontrolSensorDescription, ...] = (
+    EctocontrolSensorDescription(
+        key="supply_voltage",
+        translation_key="supply_voltage",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda obj: _number(obj.get("dashboard.voltage.power")),
+        exists_fn=lambda obj: _number(obj.get("dashboard.voltage.power")) is not None,
+    ),
+    EctocontrolSensorDescription(
+        key="battery_voltage",
+        translation_key="battery_voltage",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda obj: _number(obj.get("dashboard.voltage.battery.1")),
+        exists_fn=lambda obj: (
+            _number(obj.get("dashboard.voltage.battery.1")) is not None
+        ),
+    ),
+)
+
+DEVICE_SENSORS: dict[int, EctocontrolSensorDescription] = {
+    CLASS_TEMPERATURE: EctocontrolSensorDescription(
+        key="temperature",
+        name=None,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda obj: obj.value,
+    ),
+    CLASS_HUMIDITY: EctocontrolSensorDescription(
+        key="humidity",
+        name=None,
+        device_class=SensorDeviceClass.HUMIDITY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        value_fn=lambda obj: obj.value,
+    ),
+    CLASS_BATTERY: EctocontrolSensorDescription(
+        key="battery",
+        name=None,
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        value_fn=lambda obj: obj.value,
+    ),
 }
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-
-    entities = []
-    for key, data in SENSOR_TYPES.items():
-        entities.append(EctocontrolSensor(coordinator, key, *data))
-
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: EctocontrolConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    coordinator = entry.runtime_data
+    entities: list[EctocontrolSensor] = []
+    for obj in coordinator.data.values():
+        if obj.group != GROUP_DEVICE:
+            continue
+        if obj.device_class == CLASS_BOILER:
+            descriptions: tuple[EctocontrolSensorDescription, ...] = BOILER_SENSORS
+        elif obj.device_class == CLASS_SYSTEM:
+            descriptions = SYSTEM_SENSORS
+        elif obj.device_class in DEVICE_SENSORS:
+            descriptions = (DEVICE_SENSORS[obj.device_class],)
+        else:
+            continue
+        entities.extend(
+            EctocontrolSensor(coordinator, obj.id, description)
+            for description in descriptions
+            if description.exists_fn(obj)
+        )
     async_add_entities(entities)
 
 
-class EctocontrolSensor(CoordinatorEntity, SensorEntity):
-    _attr_has_entity_name = True
+class EctocontrolSensor(EctocontrolEntity, SensorEntity):
+    entity_description: EctocontrolSensorDescription
 
     def __init__(
-        self, coordinator, key, name, path_section, path_key, unit, device_class=None
-    ):
-        super().__init__(coordinator)
-        self._key = key
-        self._path_section = path_section
-        self._path_key = path_key
-
-        self._attr_name = name
-        self._attr_unique_id = f"{coordinator.api._object_id}_{key}"
-        self._attr_native_unit_of_measurement = unit
-        self._attr_device_class = device_class
-        if device_class == SensorDeviceClass.TEMPERATURE:
-            self._attr_state_class = SensorStateClass.MEASUREMENT
+        self,
+        coordinator: EctocontrolCoordinator,
+        object_id: int,
+        description: EctocontrolSensorDescription,
+    ) -> None:
+        super().__init__(coordinator, object_id, description.key)
+        self.entity_description = description
 
     @property
-    def device_info(self) -> dict:
-        return get_device_info(self.coordinator.api._object_id, self.coordinator.data)
-
-    @property
-    def native_value(self):
-        data_section = self.coordinator.data.get(self._path_section, {})
-
-        value = get_nested_value(data_section, self._path_key)
-
-        if self._key == "error_code" and value is not None:
-            try:
-                if int(value) == 0:
-                    return "Нет"
-            except (ValueError, TypeError):
-                pass
-
-        if (
-            value is not None
-            and self._attr_device_class == SensorDeviceClass.TEMPERATURE
-        ):
-            try:
-                float_value = float(value)
-
-                if (
-                    self._path_section == "config"
-                    and float_value == SENTINEL_TEMP_VALUE
-                ):
-                    return None
-
-                return float_value
-            except (ValueError, TypeError):
-                return None
-
-        return value
+    def native_value(self) -> StateType:
+        obj = self.obj
+        return self.entity_description.value_fn(obj) if obj else None

@@ -1,4 +1,5 @@
-import logging
+from __future__ import annotations
+
 from typing import Any
 
 from homeassistant.components.water_heater import (
@@ -12,114 +13,94 @@ from homeassistant.const import (
     STATE_OFF,
     UnitOfTemperature,
 )
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, SENTINEL_TEMP_VALUE
-from .ectocontrol_api import get_device_info
+from .climate import _as_float
+from .const import CLASS_BOILER, DOMAIN, GROUP_DEVICE
+from .coordinator import EctocontrolConfigEntry, EctocontrolCoordinator
+from .entity import EctocontrolEntity
 
-_LOGGER = logging.getLogger(__name__)
+DEFAULT_MIN_TEMP = 35.0
+DEFAULT_MAX_TEMP = 60.0
 
-TEMP_STEP = 1.0
-
-
-async def async_setup_entry(hass, entry, async_add_entities):
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([EctocontrolDWH(coordinator)])
+PARALLEL_UPDATES = 1
 
 
-class EctocontrolDWH(CoordinatorEntity, WaterHeaterEntity):
-    _attr_has_entity_name = True
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: EctocontrolConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    coordinator = entry.runtime_data
+    async_add_entities(
+        EctocontrolDhw(coordinator, obj.id)
+        for obj in coordinator.data.values()
+        if obj.group == GROUP_DEVICE and obj.device_class == CLASS_BOILER
+    )
 
-    def __init__(self, coordinator):
-        super().__init__(coordinator)
-        self._attr_name = "Горячая вода (ГВС)"
-        self._attr_unique_id = f"{coordinator.api._object_id}_dhw"
-        self._attr_target_temperature_step = 1.0
-        self._attr_supported_features = WaterHeaterEntityFeature.TARGET_TEMPERATURE
 
-    @property
-    def device_info(self) -> dict:
-        return get_device_info(self.coordinator.api._object_id, self.coordinator.data)
+class EctocontrolDhw(EctocontrolEntity, WaterHeaterEntity):
+    _attr_translation_key = "dhw"
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_precision = PRECISION_WHOLE
+    _attr_target_temperature_step = 1.0
+    _attr_supported_features = (
+        WaterHeaterEntityFeature.TARGET_TEMPERATURE | WaterHeaterEntityFeature.ON_OFF
+    )
 
-    @property
-    def native_temperature_unit(self):
-        return UnitOfTemperature.CELSIUS
+    def __init__(self, coordinator: EctocontrolCoordinator, object_id: int) -> None:
+        super().__init__(coordinator, object_id, "dhw")
 
-    @property
-    def precision(self):
-        return PRECISION_WHOLE
-
-    @property
-    def native_current_temperature(self):
-        temp = self.coordinator.data.get("state", {}).get(
-            "hot_water_supply_temperature"
-        )
-        return float(temp) if temp is not None else None
+    def _get(self, path: str) -> Any:
+        obj = self.obj
+        return obj.get(path) if obj else None
 
     @property
-    def native_target_temperature(self):
-        temp = self.coordinator.data.get("config", {}).get("set_heat_water_temperature")
-        if temp is None:
-            return None
-        try:
-            temp = float(temp)
-        except (ValueError, TypeError):
-            return None
-        if temp == SENTINEL_TEMP_VALUE:
-            return None
-        return temp
+    def current_operation(self) -> str:
+        return STATE_GAS if self._get("settings.global.dhw") else STATE_OFF
 
     @property
-    def min_temp(self):
-        temp = self.coordinator.data.get("config", {}).get("heat_water_min_temperature")
-        return float(temp) if temp is not None else 35.0
+    def native_current_temperature(self) -> float | None:
+        return _as_float(self._get("dashboard.dhw.temperature"))
 
     @property
-    def max_temp(self):
-        temp = self.coordinator.data.get("config", {}).get("heat_water_max_temperature")
-        return float(temp) if temp is not None else 50.0
+    def native_target_temperature(self) -> float | None:
+        return _as_float(self._get("settings.dhw.setpoint"))
 
     @property
-    def current_operation(self) -> str | None:
-        status = self.coordinator.data.get("config", {}).get("heat_water")
+    def min_temp(self) -> float:
+        return _as_float(self._get("settings.dhw.min")) or DEFAULT_MIN_TEMP
 
-        try:
-            status = int(status)
-        except (ValueError, TypeError):
-            status = 0
-
-        if status == 1:
-            return STATE_GAS
-
-        return STATE_OFF
+    @property
+    def max_temp(self) -> float:
+        return _as_float(self._get("settings.dhw.max")) or DEFAULT_MAX_TEMP
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        temperature = kwargs.get(ATTR_TEMPERATURE)
-
-        if temperature is None:
+        if (temperature := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
-
-        if temperature % TEMP_STEP != 0:
-            rounded_temp = round(temperature / TEMP_STEP) * TEMP_STEP
-            _LOGGER.warning(
-                "Температура %s°C не кратна %s. Округлено до %s°C.",
-                temperature,
-                TEMP_STEP,
-                rounded_temp,
-            )
-            temperature = rounded_temp
-
-        if temperature < self.min_temp or temperature > self.max_temp:
+        setpoint = round(temperature)
+        if not self.min_temp <= setpoint <= self.max_temp:
             raise ServiceValidationError(
-                f"Температура {temperature} °C вне диапазона "
-                f"[{self.min_temp}, {self.max_temp}]"
+                translation_domain=DOMAIN,
+                translation_key="setpoint_out_of_range",
+                translation_placeholders={
+                    "value": str(setpoint),
+                    "min": str(int(self.min_temp)),
+                    "max": str(int(self.max_temp)),
+                },
             )
+        await self.coordinator.async_set_settings(
+            self._object_id, {"dhw": {"setpoint": setpoint}}
+        )
 
-        if await self.coordinator.api.set_dwh_temp(int(temperature)):
-            _LOGGER.info("Установлена целевая температура ГВС: %s°C", temperature)
-            await self.coordinator.async_request_refresh()
-        else:
-            _LOGGER.error(
-                "Не удалось установить целевую температуру ГВС: %s°C", temperature
-            )
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_settings(
+            self._object_id, {"global": {"dhw": True}}
+        )
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_settings(
+            self._object_id, {"global": {"dhw": False}}
+        )

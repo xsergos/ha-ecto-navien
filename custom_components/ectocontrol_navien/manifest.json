@@ -1,12 +1,13 @@
 {
-    "domain": "ectocontrol_navien",
-    "name": "Ectocontrol Navien",
-    "codeowners": ["@xsergos"],
-    "config_flow": true,
-    "documentation": "https://github.com/xsergos/ha-ecto-navien",
-    "iot_class": "cloud_polling",
-    "issue_tracker": "https://github.com/xsergos/ha-ecto-navien/issues",
-    "dependencies": [],
-    "requirements": [],
-    "version": "1.1.0"
+  "domain": "ectocontrol_navien",
+  "name": "Ectocontrol Navien",
+  "categories": ["climate"],
+  "codeowners": ["@xsergos"],
+  "config_flow": true,
+  "documentation": "https://github.com/xsergos/ha-ecto-navien",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/xsergos/ha-ecto-navien/issues",
+  "requirements": [],
+  "version": "2.0.0"
 }
