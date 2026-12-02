@@ -75,6 +75,9 @@ async def test_setup_creates_entities(
 
     assert sensor(f"{BOILER_ID}_coolant_temperature") == "70.0"
     assert sensor(f"{BOILER_ID}_set_heating_temp") == "60.0"
+    for key in ("set_heating_temp", "set_dwh_temp"):
+        state = hass.states.get(_entity_id(hass, "sensor", f"{BOILER_ID}_{key}"))
+        assert state.attributes["state_class"] == "measurement"
     assert sensor(f"{BOILER_ID}_system_state_name") == "idle"
     assert sensor(f"{BOILER_ID}_error_code") == "0"
     assert sensor("1003_temperature") == "25.4"
