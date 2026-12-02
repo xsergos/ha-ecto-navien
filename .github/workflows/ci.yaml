@@ -1,4 +1,4 @@
-name: Tests
+name: CI
 
 on:
   push:
@@ -6,7 +6,19 @@ on:
   workflow_dispatch:
 
 jobs:
-  pytest:
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  tests:
+    name: Tests (Python ${{ matrix.python-version }})
+    needs: validate
     runs-on: ubuntu-latest
     continue-on-error: ${{ matrix.experimental }}
     strategy:
