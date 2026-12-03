@@ -162,10 +162,18 @@ class EctocontrolClient:
                 if authorized and resp.status == 401:
                     raise EctocontrolAuthError("Токен недействителен")
                 if resp.status >= 400:
-                    raise await self._api_error(resp)
-                if resp.status == 204:
-                    return {}
-                return await resp.json(content_type=None)
+                    error = await self._api_error(resp)
+                    if authorized:
+                        _LOGGER.debug(
+                            "%s %s %s -> %s %s", method, path, body, resp.status, error
+                        )
+                    raise error
+                data = {} if resp.status == 204 else await resp.json(content_type=None)
+                if authorized:
+                    _LOGGER.debug(
+                        "%s %s %s -> %s %s", method, path, body, resp.status, data
+                    )
+                return data
         except (TimeoutError, aiohttp.ClientError) as err:
             raise EctocontrolConnectionError(
                 f"Ошибка связи с Ectocontrol ({path}): {err}"
