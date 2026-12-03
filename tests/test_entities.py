@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import copy
+from datetime import timedelta
 from typing import Any
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.climate import HVACAction, HVACMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON
@@ -142,7 +145,7 @@ async def test_set_heating_setpoint_rounds_to_ten(
     assert _commands(mock_api)[-1] == {
         "command": 0,
         "payload": {"settings": {"coolant": {"setpoint": 50}}},
-        "timeout": 60,
+        "timeout": 300,
     }
     assert hass.states.get(entity_id).attributes["temperature"] == 50
 
@@ -255,3 +258,44 @@ async def test_cabinet_unavailable_retries(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_pending_setpoint_held_until_applied_or_expired(
+    hass: HomeAssistant,
+    mock_api: AiohttpClientMocker,
+    system_objects: dict[str, Any],
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    entity_id = _entity_id(hass, "climate", f"{BOILER_ID}_heating_climate")
+
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {ATTR_ENTITY_ID: entity_id, "temperature": 50},
+        blocking=True,
+    )
+    await coordinator.async_refresh()
+    assert hass.states.get(entity_id).attributes["temperature"] == 50
+
+    freezer.tick(timedelta(seconds=301))
+    await coordinator.async_refresh()
+    assert hass.states.get(entity_id).attributes["temperature"] == 60
+    assert "не применена" in caplog.text
+
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {ATTR_ENTITY_ID: entity_id, "temperature": 50},
+        blocking=True,
+    )
+    applied = copy.deepcopy(system_objects)
+    applied["objects"][str(BOILER_ID)]["settings"]["coolant"]["setpoint"] = 50
+    mock_api.clear_requests()
+    mock_api.post(QUERY_URL, json=applied)
+    await coordinator.async_refresh()
+    assert hass.states.get(entity_id).attributes["temperature"] == 50
+    assert not coordinator._pending
